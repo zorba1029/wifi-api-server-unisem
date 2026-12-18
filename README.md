@@ -24,6 +24,19 @@ Wi-Fi sensor ──▶ http-receiver ──proxy──▶ api-server ◀──HT
 
 The api-server is outside the main data path (sensor → Kafka → collector → Kafka → analyzer → DB), but the collector cannot process any message without the mapping it serves.
 
+### All projects
+
+The system consists of the following four projects.
+
+| # | Project | Technology | Role | GitHub |
+|---|---|---|---|---|
+| 1 | http-receiver | Node.js · Express | Receives sensor events over HTTP and produces them to Kafka | [zorba1029/wifi-receiver-unisem](https://github.com/zorba1029/wifi-receiver-unisem) |
+| 2 | collector-stations | Scala · Akka · Redis | Splits, enriches and de-duplicates the records, then produces them to Kafka | [zorba1029/wifi-collector-unisem](https://github.com/zorba1029/wifi-collector-unisem) |
+| 3 | analyzer | Scala · Akka · Quartz | Computes visit and flow statistics and stores the results in the database | [zorba1029/wifi-analyzer-unisem](https://github.com/zorba1029/wifi-analyzer-unisem) |
+| 4 | **api-server** (this project) | Scala · Akka HTTP | Receives sensor status reports and serves the sensor-to-station mapping | [zorba1029/wifi-api-server-unisem](https://github.com/zorba1029/wifi-api-server-unisem) |
+
+Data flows through 1 → 2 → 3; 4 is a support server for sensor status reports and the mapping.
+
 ## Tech stack
 
 Scala 2.12.0, sbt 1.0.4, Akka 2.5.11, Akka HTTP 10.1.0 (`HttpApp`), spray-json, HikariCP 2.7.5, MariaDB Connector/J, Logback.

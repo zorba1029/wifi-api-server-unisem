@@ -1,5 +1,9 @@
 # api-server
 
+![Overall system architecture](docs/images/architecture.svg)
+
+*Overall system architecture — this project is highlighted.*
+
 Support server of the Istanbul Metrobus Wi-Fi passenger-flow system. It receives periodic status reports from the Wi-Fi sensors, records them, and answers with each sensor's operating parameters. It also serves the sensor-to-station mapping that collector-stations needs. It does not expose the analysis results.
 
 한국어: [README-ko.md](README-ko.md)

@@ -1,5 +1,9 @@
 # api-server
 
+![시스템 전체 아키텍처](docs/images/architecture-ko.svg)
+
+*시스템 전체 아키텍처 — 이 프로젝트를 강조 표시했다.*
+
 이스탄불 메트로버스 WiFi 승객 흐름 분석 시스템의 지원 서버이다. WiFi 센서가 주기적으로 보내는 상태 보고를 받아 기록하고, 센서별 동작 설정값을 응답한다. 또한 collector-stations가 필요로 하는 센서-역 매핑을 제공한다. 분석 결과를 조회하는 기능은 없다.
 
 English: [README.md](README.md)

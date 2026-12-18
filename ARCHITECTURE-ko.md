@@ -152,6 +152,33 @@ Kafka 브로커는 수집용(A, 포트 9092)과 분석용(B, 포트 9093)으로 
 4. **http-receiver의 미사용 코드.** `wifi.data.controller.js` 1,843줄 중 약 280줄만 이 시스템의 코드이고, 나머지는 다른 프로젝트(PacketCyber)의 조회 함수로 라우터에 연결되어 있지 않다.
 5. **설정 파일에 DB 계정 비밀번호가 평문으로 포함되어 있다.** 저장소를 공유하기 전에 분리가 필요하다.
 
+### 4.3 시스템 전체 실행 절차
+
+아래 순서는 각 프로그램이 시작할 때 필요로 하는 것에서 정해진다. 코드와 설정을 근거로 정리한 것이며 실제로 실행해 확인하지는 않았다.
+
+| 순서 | 시작하거나 준비할 것 | 이유 |
+|---|---|---|
+| 1 | Kafka A(:9092)와 `topic-wifi-data-trial`, Kafka B(:9093)와 `topic-analyzer-trial`, `topic-device-log-trial` | 소비하는 액터마다 `KafkaConsumer`를 하나씩 가지므로, 모든 액터가 일을 받으려면 토픽의 파티션 수가 액터 풀 크기(각각 10, 10, 5) 이상이어야 한다 |
+| 2 | Redis(localhost) | collector의 중복 판정에 사용한다 |
+| 3 | MySQL/MariaDB: `metro_istanbul`의 `SENSOR`, `STATION`, `SensorStatus`, `statusReport`, `ISTB1`의 `ISTB2` | 이 테이블들은 어느 프로그램도 생성하지 않는다. 통계 테이블은 analyzer가 생성한다 |
+| 4 | api-server(:9000) | collector는 센서-역 매핑이 없는 동안 모든 메시지를 버린다 |
+| 5 | collector-stations | 1, 2, 4가 필요하다 |
+| 6 | analyzer | 1, 3이 필요하다. 시작 시점에 collector에 의존하지 않는다 |
+| 7 | http-receiver(:8080) | 뒤 단계가 준비된 뒤에 센서 이벤트를 받도록 마지막에 시작한다 |
+
+analyzer README의 토픽 생성 명령은 `topic-analyzer-trial`을 파티션 5개, `topic-device-log-trial`을 파티션 3개로 만든다. 이 값으로는 `ConsumerActor` 10개 중 5개, `LogProcessActor` 5개 중 3개만 파티션을 배정받는다.
+
+입구에 보내는 시험 요청은 다음과 같다.
+
+```bash
+curl -X POST http://localhost:8080/EventReceiver -H 'Content-Type: application/json' -d '{"SSID":"2804","EVENTS":[{"MAC":"AA:BB:CC:DD:EE:FF","RSSI":-59,"DSSTATUS":1}],"version":"S200-S"}'
+```
+
+- 센서 ID(`SSID`)가 `SENSOR` 테이블에 있어야 한다. 없으면 collector가 메시지를 버린다.
+- 로그 경로: 센서 종별이 `P` 또는 `T`이면 약 5초 안에 `ISTB1.ISTB2`에 레코드가 들어간다.
+- 통계 경로: 같은 MAC을 같은 역의 `T` 센서와 `P` 센서가 5분 안에 각각 보고해야 한다. 두 번째 요청에서 `station_stats_hourly`가 증가한다.
+- 4.2절의 시간 보정 값이 서버 시간대와 맞지 않으면 로그 경로의 레코드가 모두 버려진다.
+
 ## 5. 이 프로젝트 상세: api-server
 
 api-server는 두 부류의 요청을 처리한다. 센서의 상태 보고를 받아 DB에 기록하고 센서 설정값을 돌려주는 일, 그리고 collector에 센서-역 매핑을 제공하는 일이다. 통계 결과를 조회하는 기능은 없다.
@@ -169,6 +196,24 @@ api-server는 두 부류의 요청을 처리한다. 센서의 상태 보고를 �
 | `common/IncomingWifiData.scala` | 이전 `/EventReceiver` 본문 해석. 현재 경로에서 사용하지 않음 |
 
 ### 5.2 구조
+
+![api-server 액터 구조](docs/images/actors-ko.svg)
+
+```
+ Wi-Fi 센서 (http-receiver 경유)           collector-stations (10분마다)
+   │ POST /StatusReport                       │ GET /StationLayoutInfo
+   │ POST /StatusMessage (로그만 기록)        │ GET /StationIdNameList
+   ▼                                          ▼
+ Akka HTTP 라우트 (HttpApp, :9000)
+   │ ask (타임아웃 5초)       ▲ 응답
+   ▼                          │
+ MetrobusApiService (×10, RoundRobinPool)
+   │ JDBC (HikariCP, 연결 5~20개)
+   ▼
+ metro_istanbul: SENSOR, STATION, SensorStatus, statusReport
+```
+
+`/StatusMessage`는 라우트에서 바로 응답하며 액터 풀을 거치지 않는다.
 
 Akka HTTP의 `HttpApp`으로 서버를 띄우고, 각 경로는 `MetrobusApiService` 액터 풀(라운드로빈 10개)에 `ask`(제한 시간 5초)로 요청을 넘긴다. 액터는 `DBI`의 함수를 호출해 JDBC로 DB에 접근한다. 제한 시간을 넘기면 HTTP 408과 실패 본문을 응답한다.
 
@@ -241,3 +286,70 @@ collector가 시작할 때 매핑을 조회하므로 api-server를 collector보�
 5. 액터 안에서 JDBC 호출을 기본 디스패처로 그대로 수행한다.
 6. `build.sbt`에 Slick과 Jedis 의존성이 있으나 코드에서 사용하지 않고, `mainClass`에 패키지 이름이 빠져 있다.
 7. collector, analyzer와 달리 중복 실행 방지(파일 잠금)가 없다. 다만 같은 포트에 두 번 바인딩할 수 없으므로 두 번째 실행은 시작에 실패한다.
+
+### 5.8 데이터 형식
+
+**`/StatusReport` 요청 본문** — 폼 인코딩 문자열이며 `&`와 `=`로 나누어 해석한다. 아래 값은 자리 표시용이다.
+
+```
+id=2804&pass=<센서 비밀번호>&uptime=<가동 시간>&wifiEvents=120&wifiDevices=35&version=S200-S
+```
+
+**`statusReport`** (정의는 `DBI.scala`의 주석에 있다).
+
+```sql
+CREATE TABLE statusReport (
+  time         INT(11)     NOT NULL,   -- 보고 시각, epoch 초
+  uptime       VARCHAR(17) NOT NULL,
+  wifiEvents   INT(11)     NOT NULL,
+  wifiDevices  INT(11)     NOT NULL,
+  SensID       INT(11)     NOT NULL,
+  PRIMARY KEY (time, SensID)
+);
+```
+
+**`SensorStatus`**는 컬럼이 17개이며, api-server는 그중 다음 6개를 사용한다.
+
+| 컬럼 | 타입 | 용도 |
+|---|---|---|
+| `seq` | `int(11)`, 기본 키 | 센서 ID와 대조 |
+| `timeRpt` | `int(11)` | 기록: 마지막 보고 시각 |
+| `IPAddr` | `varchar(15)` | 기록: 클라이언트 IP |
+| `CntDetect` | `int(11)` | 기록: 보고의 `wifiDevices` |
+| `ReportInt` | `int(11)` | 읽기: 센서에 `Interval`로 응답 |
+| `PowerMin` | `int(11)` | 읽기: 센서에 `Rssi`로 응답 |
+
+**`SENSOR`와 `STATION`** (`DBI.scala` 주석의 예시 행).
+
+| `StationId` | `SensorId` | `SensorType` | `SensorInstallDate` |
+|---|---|---|---|
+| 1 | 101 | T | 2018-08-30 08:34:14 |
+| 2 | 204 | P | 2018-08-30 08:34:14 |
+
+| `StationId` | `StationName` |
+|---|---|
+| 1 | Sogutlucesme |
+| 2 | Fikirtepe |
+
+이 예시 행에서는 센서 ID의 앞자리가 역 ID이다(센서 204는 2번 역).
+
+### 5.9 코드에 쓰인 함수형 프로그래밍
+
+| 기법 | 위치 | 역할 |
+|---|---|---|
+| 라우트를 값으로 다룸 | `MetrobusApiServer`의 `statusReport`, `statusMessage`, `stationLayoutInfo`, `stationIdNameList` | 엔드포인트 하나가 디렉티브(`path`, `post`, `entity`)를 중첩해 만든 `Route` 값이고, 네 개를 합쳐 서버의 라우트가 된다 |
+| 비동기 결과를 `Future`로 표현 | `(apiServiceActor ? request).mapTo[SensorStationInfoList]` | 액터의 응답이 타입이 붙은 `Future`이며, 이것이 끝나면 라우트가 응답을 완료한다 |
+| `Success` / `Failure` 패턴 매칭 | `onComplete(future) { case Success(..) / case Failure(..) }` | 정상 응답과 타임아웃 응답이 한 식의 두 분기이다 |
+| implicit을 통한 타입 클래스 | `jsonFormat3(StationLayoutInfo)`, `Unmarshaller.stringUnmarshaller.map(IncomingStatusReport.unmarshall)` | JSON 출력과 본문 해석을 타입별로 제공하고, 라우트는 타입만 지정한다(`entity(as[IncomingStatusReport])`) |
+| 컬렉션 파이프라인과 `Option` | `split("&").map(..).toMap`, `clientIP.toOption.map(_.getHostAddress).getOrElse("unknown")` | 요청 본문을 한 식으로 `Map`으로 만들고, 클라이언트 주소가 없을 때는 `null` 검사 대신 기본값을 쓴다 |
+
+```scala
+// MetrobusApiServer: 액터 풀에 ask로 요청하고 HTTP 응답을 완료한다
+val future = (apiServiceActor ? SensorStationInfoRequest).mapTo[SensorStationInfoList]
+onComplete(future) {
+  case Success(list) => complete(list)          // implicit 포맷을 통해 JSON으로 변환
+  case Failure(ex)   => complete(StatusCodes.RequestTimeout, ...)
+}
+```
+
+위 코드는 실제 코드를 줄여 쓴 것이다. `DBI.scala`의 DB 접근은 명령형 JDBC이며, 본문 해석기는 `kvMap("id")`를 직접 참조하므로 필드가 없으면 `Option`을 돌려주는 대신 예외가 발생한다(5.7절 2번).

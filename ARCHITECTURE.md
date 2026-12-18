@@ -152,6 +152,33 @@ Through the `/StatusReport` reply, the values in the `SensorStatus` table remote
 4. **Unused code in the http-receiver.** Of the 1,843 lines in `wifi.data.controller.js`, only about 280 belong to this system; the rest are query functions from another project (PacketCyber) that are not wired to the router.
 5. **The configuration files contain database account passwords in plain text.** They need to be separated out before the repository is shared.
 
+### 4.3 Running the whole system
+
+The order below follows from what each program needs when it starts. It is derived from the code and configuration and has not been run.
+
+| Step | What to start or prepare | Reason |
+|---|---|---|
+| 1 | Kafka A (:9092) with `topic-wifi-data-trial`; Kafka B (:9093) with `topic-analyzer-trial` and `topic-device-log-trial` | Every consuming actor owns one `KafkaConsumer`, so a topic needs at least as many partitions as its actor pool (10, 10 and 5 respectively) for every actor to receive work |
+| 2 | Redis (localhost) | Duplicate detection in the collector |
+| 3 | MySQL/MariaDB: `SENSOR`, `STATION`, `SensorStatus`, `statusReport` in `metro_istanbul`; `ISTB2` in `ISTB1` | No program creates these tables. The statistics tables are created by the analyzer |
+| 4 | api-server (:9000) | The collector discards every message while it has no sensor-to-station mapping |
+| 5 | collector-stations | Needs steps 1, 2 and 4 |
+| 6 | analyzer | Needs steps 1 and 3. It does not depend on the collector at start-up |
+| 7 | http-receiver (:8080) | Started last, so that sensor events are accepted only when the later stages are ready |
+
+The topic-creation commands in the analyzer README create `topic-analyzer-trial` with 5 partitions and `topic-device-log-trial` with 3. With those values only 5 of the 10 `ConsumerActor`s and 3 of the 5 `LogProcessActor`s are assigned a partition.
+
+A test request to the entry point looks like this.
+
+```bash
+curl -X POST http://localhost:8080/EventReceiver -H 'Content-Type: application/json' -d '{"SSID":"2804","EVENTS":[{"MAC":"AA:BB:CC:DD:EE:FF","RSSI":-59,"DSSTATUS":1}],"version":"S200-S"}'
+```
+
+- The sensor ID (`SSID`) must exist in the `SENSOR` table; otherwise the collector discards the message.
+- Log path: if the sensor type is `P` or `T`, the record is inserted into `ISTB1.ISTB2` within about 5 seconds.
+- Statistics path: the same MAC must be reported by a `T` sensor and a `P` sensor of the same station within 5 minutes. The second request then increases `station_stats_hourly`.
+- If the time corrections in section 4.2 do not match the server time zone, the log path discards every record.
+
 ## 5. This project in detail: api-server
 
 The api-server handles two kinds of requests: it receives sensor status reports, records them in the database and returns sensor settings; and it provides the sensor-to-station mapping to the collector. It has no function for querying the statistics results.
@@ -169,6 +196,24 @@ The api-server handles two kinds of requests: it receives sensor status reports,
 | `common/IncomingWifiData.scala` | Parses the body of the earlier `/EventReceiver`. Not used by the current routes |
 
 ### 5.2 Structure
+
+![api-server actor structure](docs/images/actors.svg)
+
+```
+ Wi-Fi sensor (via http-receiver)          collector-stations (every 10 min)
+   │ POST /StatusReport                       │ GET /StationLayoutInfo
+   │ POST /StatusMessage (log only)           │ GET /StationIdNameList
+   ▼                                          ▼
+ Akka HTTP routes (HttpApp, :9000)
+   │ ask (5 s timeout)        ▲ reply
+   ▼                          │
+ MetrobusApiService (×10, RoundRobinPool)
+   │ JDBC (HikariCP, 5–20 connections)
+   ▼
+ metro_istanbul: SENSOR, STATION, SensorStatus, statusReport
+```
+
+`/StatusMessage` is answered in the route itself and does not go through the actor pool.
 
 The server is started with Akka HTTP's `HttpApp`, and each route hands the request to a pool of `MetrobusApiService` actors (10, round-robin) with `ask` (5-second timeout). The actors call the functions in `DBI` and access the database over JDBC. When the timeout is exceeded, the server replies with HTTP 408 and a failure body.
 
@@ -241,3 +286,70 @@ The collector fetches the mapping when it starts, so the api-server must be star
 5. JDBC calls run directly on the default dispatcher inside the actors.
 6. `build.sbt` has Slick and Jedis dependencies that the code does not use, and `mainClass` lacks the package name.
 7. Unlike the collector and the analyzer, there is no duplicate-instance protection (file lock). However, the same port cannot be bound twice, so a second instance fails to start.
+
+### 5.8 Data formats
+
+**`/StatusReport` request body** — a form-encoded string, parsed by splitting on `&` and `=`. The values below are placeholders.
+
+```
+id=2804&pass=<sensor password>&uptime=<uptime>&wifiEvents=120&wifiDevices=35&version=S200-S
+```
+
+**`statusReport`** (definition kept as a comment in `DBI.scala`).
+
+```sql
+CREATE TABLE statusReport (
+  time         INT(11)     NOT NULL,   -- report time, epoch seconds
+  uptime       VARCHAR(17) NOT NULL,
+  wifiEvents   INT(11)     NOT NULL,
+  wifiDevices  INT(11)     NOT NULL,
+  SensID       INT(11)     NOT NULL,
+  PRIMARY KEY (time, SensID)
+);
+```
+
+**`SensorStatus`** has 17 columns; the api-server uses the following six.
+
+| Column | Type | Use |
+|---|---|---|
+| `seq` | `int(11)`, primary key | Matched against the sensor ID |
+| `timeRpt` | `int(11)` | Written: last report time |
+| `IPAddr` | `varchar(15)` | Written: client IP |
+| `CntDetect` | `int(11)` | Written: `wifiDevices` of the report |
+| `ReportInt` | `int(11)` | Read: returned to the sensor as `Interval` |
+| `PowerMin` | `int(11)` | Read: returned to the sensor as `Rssi` |
+
+**`SENSOR` and `STATION`** (sample rows from the comments in `DBI.scala`).
+
+| `StationId` | `SensorId` | `SensorType` | `SensorInstallDate` |
+|---|---|---|---|
+| 1 | 101 | T | 2018-08-30 08:34:14 |
+| 2 | 204 | P | 2018-08-30 08:34:14 |
+
+| `StationId` | `StationName` |
+|---|---|
+| 1 | Sogutlucesme |
+| 2 | Fikirtepe |
+
+In these sample rows the leading digits of a sensor ID are the station ID (sensor 204 belongs to station 2).
+
+### 5.9 Functional programming in the code
+
+| Technique | Where | What it does |
+|---|---|---|
+| Routes as values | `statusReport`, `statusMessage`, `stationLayoutInfo`, `stationIdNameList` in `MetrobusApiServer` | Each endpoint is a `Route` value built by nesting directives (`path`, `post`, `entity`), and the four are combined into the server's route |
+| `Future` for an asynchronous result | `(apiServiceActor ? request).mapTo[SensorStationInfoList]` | The actor's reply is a typed `Future`; the route completes when it does |
+| Pattern matching on `Success` / `Failure` | `onComplete(future) { case Success(..) / case Failure(..) }` | The success response and the timeout response are the two branches of one expression |
+| Type classes through implicits | `jsonFormat3(StationLayoutInfo)`, `Unmarshaller.stringUnmarshaller.map(IncomingStatusReport.unmarshall)` | JSON output and body parsing are supplied per type, and the routes only name the type (`entity(as[IncomingStatusReport])`) |
+| Collection pipelines and `Option` | `split("&").map(..).toMap`, `clientIP.toOption.map(_.getHostAddress).getOrElse("unknown")` | The request body becomes a `Map` in one expression; a missing client address has a default instead of a `null` check |
+
+```scala
+// MetrobusApiServer: ask the actor pool, then complete the HTTP response
+val future = (apiServiceActor ? SensorStationInfoRequest).mapTo[SensorStationInfoList]
+onComplete(future) {
+  case Success(list) => complete(list)          // rendered as JSON through the implicit format
+  case Failure(ex)   => complete(StatusCodes.RequestTimeout, ...)
+}
+```
+
+The snippet is condensed from the code. The database access in `DBI.scala` is imperative JDBC, and the body parser reads `kvMap("id")` directly, so a missing field raises an exception instead of returning an `Option` (section 5.7, item 2).

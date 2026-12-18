@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 390" width="1200" height="390" font-family="-apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">
+<defs>
+  <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="#4B5563"/>
+  </marker>
+  <filter id="sh" x="-10%" y="-10%" width="120%" height="130%">
+    <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F2937" flood-opacity="0.12"/>
+  </filter>
+  <filter id="glow" x="-20%" y="-20%" width="140%" height="150%">
+    <feDropShadow dx="0" dy="3" stdDeviation="6" flood-color="#3B7DDD" flood-opacity="0.45"/>
+  </filter>
+</defs>
+<rect x="1" y="1" width="1198" height="388" rx="16" fill="#F8FAFC" stroke="#D8DEE6"/>
+<text x="30" y="40" font-size="18" font-weight="700" fill="#1F2937">api-server in the system</text>
+<path d="M170,135 H218" fill="none" stroke="#4B5563" stroke-width="1.8" marker-end="url(#arr)"/>
+<path d="M390,135 H558" fill="none" stroke="#4B5563" stroke-width="1.8" marker-end="url(#arr)"/>
+<path d="M930,135 H762" fill="none" stroke="#4B5563" stroke-width="1.8" stroke-dasharray="6 5" marker-end="url(#arr)"/>
+<path d="M660,183 V238" fill="none" stroke="#4B5563" stroke-width="1.8" marker-end="url(#arr)" marker-start="url(#arr)"/>
+<rect x="30" y="87" width="140" height="96" rx="12" fill="#EEF0F3" stroke="#6B7280" stroke-width="1.6" filter="url(#sh)"/>
+<text x="100.0" y="131.5" font-size="15" font-weight="700" fill="#1F2937" text-anchor="middle">Wi-Fi sensor</text>
+<text x="100.0" y="150.5" font-size="12" font-weight="400" fill="#5B6573" text-anchor="middle">periodic status report</text>
+<rect x="220" y="87" width="170" height="96" rx="12" fill="#EAF2FF" stroke="#3B7DDD" stroke-width="1.6" filter="url(#sh)"/>
+<text x="305.0" y="123.0" font-size="15" font-weight="700" fill="#1F2937" text-anchor="middle">http-receiver</text>
+<text x="305.0" y="142.0" font-size="12" font-weight="400" fill="#5B6573" text-anchor="middle">Node.js · Express</text>
+<text x="305.0" y="159.0" font-size="12" font-weight="400" fill="#5B6573" text-anchor="middle">:8080</text>
+<rect x="560" y="87" width="200" height="96" rx="12" fill="#3B7DDD" stroke="#3B7DDD" stroke-width="3" filter="url(#glow)"/>
+<text x="660.0" y="123.0" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">api-server</text>
+<text x="660.0" y="142.0" font-size="12" font-weight="400" fill="#E3EEFF" text-anchor="middle">Scala · Akka HTTP</text>
+<text x="660.0" y="159.0" font-size="12" font-weight="400" fill="#E3EEFF" text-anchor="middle">:9000</text>
+<rect x="682" y="75" width="86" height="22" rx="11" fill="#F59E0B"/>
+<text x="725.0" y="90" font-size="11" font-weight="700" fill="#FFFFFF" text-anchor="middle">this project</text>
+<rect x="930" y="87" width="180" height="96" rx="12" fill="#EAF2FF" stroke="#3B7DDD" stroke-width="1.6" filter="url(#sh)"/>
+<text x="1020.0" y="131.5" font-size="15" font-weight="700" fill="#1F2937" text-anchor="middle">collector-stations</text>
+<text x="1020.0" y="150.5" font-size="12" font-weight="400" fill="#5B6573" text-anchor="middle">Scala · Akka</text>
+<g filter="url(#sh)"><path d="M530,252 v101 a130.0,12 0 0 0 260,0 v-101 a130.0,12 0 0 0 -260,0 z" fill="#E7F6EE" stroke="#2F9E63" stroke-width="1.6"/><path d="M530,252 a130.0,12 0 0 0 260,0" fill="none" stroke="#2F9E63" stroke-width="1.6"/></g>
+<text x="660.0" y="286" font-size="15" font-weight="700" fill="#1F2937" text-anchor="middle">metro_istanbul</text>
+<text x="660.0" y="306" font-size="11" font-weight="400" fill="#5B6573" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">SENSOR · STATION</text>
+<text x="660.0" y="322" font-size="11" font-weight="400" fill="#5B6573" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace">SensorStatus · statusReport</text>
+<text x="194" y="126" font-size="10" fill="#5B6573" text-anchor="middle" paint-order="stroke" stroke="#F8FAFC" stroke-width="4" stroke-linejoin="round">HTTP</text>
+<text x="474" y="109" font-size="12" fill="#5B6573" text-anchor="middle" paint-order="stroke" stroke="#F8FAFC" stroke-width="4" stroke-linejoin="round">proxy</text>
+<text x="474" y="126" font-size="10" fill="#5B6573" text-anchor="middle" paint-order="stroke" stroke="#F8FAFC" stroke-width="4" stroke-linejoin="round">POST</text>
+<text x="474" y="153" font-size="11" fill="#5B6573" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" paint-order="stroke" stroke="#F8FAFC" stroke-width="4" stroke-linejoin="round">/StatusReport</text>
+<text x="474" y="169" font-size="11" fill="#5B6573" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" paint-order="stroke" stroke="#F8FAFC" stroke-width="4" stroke-linejoin="round">/StatusMessage</text>
+<text x="846" y="109" font-size="12" fill="#5B6573" text-anchor="middle" paint-order="stroke" stroke="#F8FAFC" stroke-width="4" stroke-linejoin="round">every 10 min</text>
+<text x="846" y="126" font-size="10" fill="#5B6573" text-anchor="middle" paint-order="stroke" stroke="#F8FAFC" stroke-width="4" stroke-linejoin="round">GET</text>
+<text x="846" y="153" font-size="11" fill="#5B6573" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" paint-order="stroke" stroke="#F8FAFC" stroke-width="4" stroke-linejoin="round">/StationLayoutInfo</text>
+<text x="846" y="169" font-size="11" fill="#5B6573" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" paint-order="stroke" stroke="#F8FAFC" stroke-width="4" stroke-linejoin="round">/StationIdNameList</text>
+<text x="672" y="215" font-size="11" fill="#5B6573" text-anchor="start" paint-order="stroke" stroke="#F8FAFC" stroke-width="4" stroke-linejoin="round">read / write</text>
+<text x="30" y="268" font-size="12" fill="#5B6573" text-anchor="start" paint-order="stroke" stroke="#F8FAFC" stroke-width="4" stroke-linejoin="round">Replies to each status report with the</text>
+<text x="30" y="288" font-size="12" fill="#5B6573" text-anchor="start" paint-order="stroke" stroke="#F8FAFC" stroke-width="4" stroke-linejoin="round">sensor's reporting interval and minimum RSSI.</text>
+<text x="830" y="268" font-size="12" fill="#5B6573" text-anchor="start" paint-order="stroke" stroke="#F8FAFC" stroke-width="4" stroke-linejoin="round">Serves the sensor–station mapping</text>
+<text x="830" y="288" font-size="12" fill="#5B6573" text-anchor="start" paint-order="stroke" stroke="#F8FAFC" stroke-width="4" stroke-linejoin="round">(sensor type, station ID, station name).</text>
+</svg>

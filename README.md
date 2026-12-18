@@ -52,6 +52,7 @@ This program does not use Kafka; it works by HTTP request and response. Internal
 - The actor's reply is a typed `Future` (`ask` + `mapTo`), completed with a pattern match on `Success` / `Failure`.
 - JSON output and body parsing are supplied per type through implicits (type classes).
 - The database code itself is imperative JDBC.
+- The imperative parts are a legacy of the first version, which was written in Java before the project was developed again in Scala.
 
 Details and code are in [ARCHITECTURE.md](ARCHITECTURE.md), section 5.9.
 

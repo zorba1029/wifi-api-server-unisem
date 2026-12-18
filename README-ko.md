@@ -52,6 +52,7 @@ Scala로 작성한 세 프로그램에서는 책임 하나하나를 액터 클�
 - 액터의 응답은 타입이 붙은 `Future`(`ask` + `mapTo`)이며, `Success` / `Failure` 패턴 매칭으로 응답을 완료한다.
 - JSON 출력과 본문 해석은 implicit(타입 클래스)을 통해 타입별로 제공한다.
 - DB를 다루는 코드 자체는 명령형 JDBC이다.
+- 명령형으로 남은 부분은 Scala로 다시 개발하기 전, Java로 작성한 첫 버전의 레거시이다.
 
 상세와 코드는 [ARCHITECTURE-ko.md](ARCHITECTURE-ko.md) 5.9절에 있다.
 
